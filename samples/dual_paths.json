@@ -1,0 +1,14 @@
+{
+  "actions": [
+    {"path":"/catalog/revisions","fields":{"model":"Bridge","revision":"2","terminals":"A B C D E","allowed_edges":"A B\nB C\nB E\nE C\nA E\nA D\nD C"}},
+    {"path":"/catalog/benches","fields":{"bench_id":"T01","board_type":"Bridge/2"}},
+    {"path":"/drafts/preview","fields":{"board_type":"Bridge/2","class_name":"双路验通课","plan_edges":"A B\nB C","measurement_pairs":"A C"}},
+    {"path":"/instructions/issue","fields":{"draft_id":"D-1","edition":"1"}},
+    {"path":"/boards/load","fields":{"bench_id":"T01","board_id":"P01","instruction_id":"I-1"}},
+    {"path":"/boards/P01/wire","fields":{"action":"connect","a":"A","b":"B"}},
+    {"path":"/boards/P01/wire","fields":{"action":"connect","a":"B","b":"C"}},
+    {"path":"/boards/P01/wire","fields":{"action":"connect","a":"B","b":"E"}},
+    {"path":"/boards/P01/wire","fields":{"action":"connect","a":"E","b":"C"}},
+    {"path":"/boards/P01"}
+  ]
+}
