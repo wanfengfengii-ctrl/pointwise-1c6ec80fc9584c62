@@ -7,9 +7,12 @@ from signoff.history import get_certificate
 CERTIFICATE_SCHEMA = '''
 CREATE TABLE IF NOT EXISTS certificates (
     id INTEGER PRIMARY KEY,
-    attempt_id INTEGER UNIQUE NOT NULL REFERENCES attempts(id),
+    attempt_id INTEGER UNIQUE REFERENCES attempts(id),
+    round_id INTEGER UNIQUE REFERENCES dual_rounds(id),
     instruction_id INTEGER NOT NULL REFERENCES instructions(id),
-    attempt_snapshot TEXT NOT NULL
+    attempt_snapshot TEXT,
+    round_snapshot TEXT,
+    CHECK ((attempt_id IS NOT NULL) <> (round_id IS NOT NULL))
 )'''
 
 

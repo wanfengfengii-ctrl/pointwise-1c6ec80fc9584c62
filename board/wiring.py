@@ -5,7 +5,6 @@ from board.storage import public_id, record_id
 from catalog.edge_rules import require_allowed_edge
 from catalog.revisions import get_revision
 from catalog.terminals import BusinessError, build_terminal_index
-
 ACTUAL_EDGE_SCHEMA = '''
 CREATE TABLE IF NOT EXISTS actual_edges (
     board_id TEXT NOT NULL REFERENCES boards(board_id),
@@ -36,6 +35,10 @@ def apply_wire_event(db, board_id, action, pair):
         raise BusinessError(409, '这条跳线已经在板。')
     if action == 'disconnect' and exists is None:
         raise BusinessError(409, '这条跳线当前不在板。')
+    if action == 'disconnect':
+        from dual.rounds import guard_disconnect
+
+        guard_disconnect(db, board_id, edge)
     receipt = append_wire_receipt(db, board_id, action, edge)
     if action == 'connect':
         db.execute('INSERT INTO actual_edges VALUES (?, ?, ?, ?)', (*key, record_id(receipt['receipt'], 'W')))

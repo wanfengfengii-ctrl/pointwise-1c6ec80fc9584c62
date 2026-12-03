@@ -46,7 +46,8 @@ def render_board_page(db, board_id=None, *, values=None):
     binding, occupant = data['binding'], data['occupant']
     instruction_id = binding['instruction_id']
     body = (f"<p>台位 {h(binding['bench_id'])} · {link(f'/instructions/{instruction_id}', instruction_id)}"
-            f" · {link(f'/boards/{board_id}/measure', '进入验通')}</p>")
+            f" · {link(f'/boards/{board_id}/measure', '进入验通')}"
+            f" · {link(f'/boards/{board_id}/dual', '双路验通')}</p>")
     body += f"<p>当前占用 {link(f'/attempts/{occupant}', occupant) if occupant else '空闲'}</p>"
     body += '<h2>普通实接</h2>'
     body += table(('跳线', '接入原号'), ((h(pair_text(item['pair'])), link(f"/wire/{item['receipt']}", item['receipt']))

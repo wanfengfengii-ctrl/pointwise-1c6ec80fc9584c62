@@ -11,6 +11,9 @@ def get_certificate(db, number):
     if row is None:
         raise BusinessError(404, '查无签件。')
     instruction = get_instruction(db, public_id('I', row['instruction_id']))
+    if row['round_id'] is not None:
+        return {'number': public_id('C', row['id']), 'dual': json.loads(row['round_snapshot']),
+                'instruction': instruction}
     revision = get_revision(db, instruction['model'], instruction['revision'])
     return {'number': public_id('C', row['id']), 'attempt': json.loads(row['attempt_snapshot']),
             'instruction': instruction, 'revision': revision}

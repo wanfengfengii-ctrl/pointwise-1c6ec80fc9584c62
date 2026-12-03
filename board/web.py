@@ -10,13 +10,16 @@ from board.loading import BOARD_SCHEMA
 from board.occupancy import OCCUPANCY_SCHEMA
 from board.presentation import Page, check_fields, h, link
 from board.receipts import WIRE_RECEIPT_SCHEMA
-from board.storage import (ensure_schema, has_demo_seed, mark_demo_seed, open_database, read_transaction,
-                           write_transaction)
+from board.storage import (ensure_schema, has_demo_seed, mark_demo_seed, migrate_legacy_certificates,
+                           open_database, read_transaction, write_transaction)
 from board.wiring import ACTUAL_EDGE_SCHEMA
 from catalog.benches import BENCH_SCHEMA, register_bench
 from catalog.forms import handle_board_type, render_catalog_page
 from catalog.revisions import REVISION_SCHEMA, list_revisions, register_revision
 from catalog.terminals import BusinessError
+from dual.forms import (handle_dual_abandon, handle_dual_open, handle_dual_report, handle_dual_sign,
+                        render_dual_board_page, render_dual_round)
+from dual.rounds import DUAL_REPORT_SCHEMA, DUAL_ROUND_SCHEMA
 from lesson.drafts import DRAFT_SCHEMA, save_draft
 from lesson.forms import handle_instruction_issue, handle_preview, render_instruction_page
 from lesson.issue import INSTRUCTION_SCHEMA, issue_instruction
@@ -28,7 +31,8 @@ from signoff.issue import CERTIFICATE_SCHEMA
 _ROOT = Path(__file__).resolve().parents[1]
 SAMPLE_PATH = _ROOT / 'samples' / 'classroom.json'
 _SCHEMAS = (REVISION_SCHEMA, BENCH_SCHEMA, DRAFT_SCHEMA, INSTRUCTION_SCHEMA, BOARD_SCHEMA,
-            WIRE_RECEIPT_SCHEMA, ACTUAL_EDGE_SCHEMA, ATTEMPT_SCHEMA, OCCUPANCY_SCHEMA, CERTIFICATE_SCHEMA)
+            WIRE_RECEIPT_SCHEMA, ACTUAL_EDGE_SCHEMA, ATTEMPT_SCHEMA, OCCUPANCY_SCHEMA,
+            DUAL_ROUND_SCHEMA, DUAL_REPORT_SCHEMA, CERTIFICATE_SCHEMA)
 _NAV = (('/catalog', '板型与台位'), ('/lesson', '施工单'), ('/boards', '接线台'), ('/handover', '班末交接'))
 
 
@@ -70,6 +74,10 @@ def _get(db, route, query):
             return render_board_page(db, board)
         case ('boards', board, 'measure'):
             return render_measurement_page(db, board)
+        case ('boards', board, 'dual'):
+            return render_dual_board_page(db, board)
+        case ('dual', number):
+            return render_dual_round(db, number)
         case ('wire', receipt):
             return render_wire_receipt(db, receipt)
         case ('attempts', number):
@@ -98,6 +106,14 @@ def _post(db, route, values):
             return handle_wire_event(db, board, values)
         case ('boards', board, 'measure'):
             return handle_attempt_open(db, board, values)
+        case ('boards', board, 'dual'):
+            return handle_dual_open(db, board, values)
+        case ('dual', number, 'report'):
+            return handle_dual_report(db, number, values)
+        case ('dual', number, 'abandon'):
+            return handle_dual_abandon(db, number, values)
+        case ('dual', number, 'sign'):
+            return handle_dual_sign(db, number, values)
         case ('attempts', number, 'finish'):
             return handle_attempt_finish(db, number, values)
         case ('attempts', number, 'sign'):
@@ -121,6 +137,10 @@ def _recover(db, route, values):
             return render_board_page(db, board, values=values)
         case ('boards', board, 'measure'):
             return render_measurement_page(db, board, values=values)
+        case ('boards', board, 'dual'):
+            return render_dual_board_page(db, board, values=values)
+        case ('dual', number, 'report' | 'abandon' | 'sign'):
+            return render_dual_round(db, number)
         case ('attempts', number, 'finish' | 'sign'):
             return render_attempt(db, number)
     return None
@@ -235,6 +255,7 @@ class LessonRequestHandler(BaseHTTPRequestHandler):
 def make_server(database, host='127.0.0.1', port=8000, *, demo=False, log_requests=False):
     with closing(open_database(database)) as db:
         ensure_schema(db, _SCHEMAS)
+        migrate_legacy_certificates(db, CERTIFICATE_SCHEMA)
         seed_state = initialize_demo(db) if demo else None
     server = ThreadingHTTPServer((host, port), LessonRequestHandler)
     server.database = database

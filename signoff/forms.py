@@ -15,8 +15,26 @@ def handle_certificate_issue(db, attempt_id, values):
     return Page('签件', '', receipt, 201 if created else 200, f"/certificates/{receipt['number']}")
 
 
+def _render_dual_certificate(db, number, data):
+    dual, instruction = data['dual'], data['instruction']
+    handover = '/handover?' + urlencode({'class_name': instruction['class_name']})
+    round_link = link('/dual/' + dual['round_number'], dual['round_number'])
+    instruction_link = link('/instructions/' + dual['instruction_id'], dual['instruction_id'])
+    body = (f"<p>{link(handover, instruction['class_name'])} · 实板 {h(dual['board_id'])}"
+            f" · 双路测点 {h(pair_text(dual['pair']))}</p>"
+            f"<dl><dt>双路轮</dt><dd>{round_link}</dd>"
+            f"<dt>施工单</dt><dd>{instruction_link}</dd></dl>")
+    rows = []
+    for report in dual['reports']:
+        rows.append((h(report['seat']), h(' '.join(report['path'])), h(continuity(report['reading']))))
+    body += '<h2>两席原报告</h2>' + table(('席次', '有序实接原号', '实际读值'), rows)
+    return Page(f'双路签件 {number}', body, data)
+
+
 def render_certificate(db, number):
     data = get_certificate(db, number)
+    if 'dual' in data:
+        return _render_dual_certificate(db, number, data)
     attempt, instruction, revision = data['attempt'], data['instruction'], data['revision']
     instruction_id, attempt_id = instruction['instruction_id'], attempt['number']
     handover = '/handover?' + urlencode({'class_name': instruction['class_name']})
@@ -43,8 +61,12 @@ def render_class_handover(db, class_name=''):
         body += '<p>' + ' · '.join(urls) + '</p>'
     if class_name:
         body += f'<h2>{h(class_name)}</h2>'
-        body += table(('签件', '实板', '测点', '读值', '施工单'), (
-            (link(f"/certificates/{item['number']}", item['number']), h(item['board_id']), h(pair_text(item['pair'])),
-             h(continuity(item['reading'])), link(f"/instructions/{item['instruction_id']}", item['instruction_id']))
+        body += table(('签件', '类别', '实板', '测点', '读值', '施工单'), (
+            (link(f"/certificates/{item['number']}", item['number']),
+             h('双路验通' if item['kind'] == 'dual' else '普通验通'),
+             h(item['board_id']), h(pair_text(item['pair'])),
+             h(' · '.join(f"{report['seat']} {continuity(report['reading'])}" for report in item['reports']))
+             if item['kind'] == 'dual' else h(continuity(item['reading'])),
+             link(f"/instructions/{item['instruction_id']}", item['instruction_id']))
             for item in summary), empty='本班次尚无签件。')
     return Page('班末交接', body, {'class_name': class_name, 'classes': classes, 'certificates': summary})

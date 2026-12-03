@@ -38,6 +38,11 @@ def get_attempt(db, number):
 def start_attempt(db, board_id, pair):
     binding = get_board_binding(db, board_id)
     require_board_idle(db, board_id)
+    from dual.rounds import get_pending_round
+
+    pending = get_pending_round(db, board_id)
+    if pending is not None:
+        raise BusinessError(409, f'双路验通轮 {pending["number"]} 在办，轮内不能另开普通验通。')
     pair = require_instruction_pair(db, board_id, pair)
     opening_edges = get_actual_edges(db, board_id)
     expected = expected_continuity(opening_edges, pair)
